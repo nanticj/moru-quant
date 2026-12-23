@@ -1,0 +1,4 @@
+# Crates from outside this workspace allowed in a shipped build of
+# moru-quant (any feature set): only moru-types, a moru member, behind the
+# `pricing` feature (docs/design/architecture.md#dependency-policy).
+moru-types  default

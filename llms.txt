@@ -1,0 +1,57 @@
+# moru-quant
+
+> Rust library for quantitative finance: derivatives valuation, statistics for
+> backtest validation, performance and risk, and streaming indicators, with no
+> I/O.
+
+Status: pre-alpha — what is implemented is in the README's *Scope*, planned
+work in docs/plans/backlog.md; the API may change in any release.
+Part of the moru family; follows the moru common rules (generated copy in
+.moru/rules/).
+
+## Start here
+
+- [README](README.md): scope, principles, license
+- [Crate root and API map](crates/moru-quant/src/lib.rs)
+- [Deterministic exp, ln, exp_m1, ln_1p](crates/moru-quant/src/math/elementary.rs)
+- [Standard normal PDF, CDF, inverse CDF, and their batch forms](crates/moru-quant/src/math/normal.rs)
+- [Philox4x32-10 random streams](crates/moru-quant/src/math/random.rs)
+- [Generalized Black–Scholes–Merton: price, Greeks and implied volatility with batch forms, and digitals](crates/moru-quant/src/analytic/bsm.rs)
+- [Forward price and implied cost of carry, and their batch forms](crates/moru-quant/src/analytic/forward.rs)
+- [Volatility estimators: close-to-close and range-based (Parkinson, Garman–Klass, Rogers–Satchell, Yang–Zhang)](crates/moru-quant/src/estimate.rs)
+- [Return statistics](crates/moru-quant/src/stats.rs)
+- [Walk-forward and purged k-fold splits, probability of backtest overfitting (CSCV), block bootstrap, Reality Check, Benjamini–Hochberg, minimum backtest length](crates/moru-quant/src/validate.rs)
+- [Streaming indicators](crates/moru-quant/src/stream.rs)
+- [Business-day calendars, day counts and model clocks over moru-types dates](crates/moru-quant/src/time.rs)
+  (feature `pricing`)
+- [Discount curves and the market snapshot](crates/moru-quant/src/market.rs)
+  (feature `pricing`)
+- [Products resolved into times and cash flows: European vanilla and digital](crates/moru-quant/src/product.rs)
+  (feature `pricing`)
+- [Engines: the analytic adaptor over the closed forms, finite differences over the grid trait](crates/moru-quant/src/engine.rs)
+  (feature `pricing`)
+- [Models: geometric Brownian motion over a snapshot](crates/moru-quant/src/model.rs)
+  (feature `pricing`)
+- [Risk: generalized BSM prices and Greeks over a spot × volatility grid of shocks](crates/moru-quant/src/risk.rs)
+  (feature `pricing`)
+- [Reference vectors and their generators](crates/moru-quant/tests/vectors/)
+- [Architecture](docs/design/architecture.md): decisions and their reasons
+- [Repository rules](docs/rules.md): rules specific to this repository
+- [Terminology](docs/design/terminology.md): Korean ↔ English domain terms
+- [Backlog](docs/plans/backlog.md): planned work with acceptance criteria
+
+<!-- >>> moru:llms-rules — generated from the moru repository; do not edit here. -->
+## Rules
+
+- [moru common rules](.moru/rules/README.md): index, maintainer decisions, source of truth
+- [Style](.moru/rules/style.md): naming, document set, document shapes, formats
+- [Documentation](.moru/rules/documentation.md): the reader (a Claude Code session), evidence, API docs
+<!-- <<< moru:llms-rules -->
+
+<!-- >>> moru:llms-optional — generated from the moru repository; do not edit here. -->
+## Optional
+
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
+- [License: Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT)
+<!-- <<< moru:llms-optional -->

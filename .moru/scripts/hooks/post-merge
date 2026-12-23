@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# moru post-merge hook (enabled by `git config core.hooksPath`, see `just setup`):
+# secret files are closed to the group and others again (secret-modes.sh).
+set -euo pipefail
+scripts="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../git-user.sh
+source "$scripts/git-user.sh"
+git_shield
+exec "$scripts/secret-modes.sh"

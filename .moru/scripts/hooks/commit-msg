@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# moru commit-msg hook (enabled by `git config core.hooksPath`, see `just setup`):
+# the subject follows .moru/rules/versioning.md#commit-messages, and the message and the
+# author / committer identities pass check-private.sh.
+set -uo pipefail
+scripts="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../git-user.sh
+source "$scripts/git-user.sh"
+git_shield
+status=0
+"$scripts/check-commit-msg.sh" "$1" || status=1
+"$scripts/check-private.sh" --message "$1" || status=1
+exit "$status"

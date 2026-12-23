@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# moru pre-commit hook (enabled by `git config core.hooksPath`, see `just setup`):
+# staged paths and added lines pass check-private.sh, then the repository's own
+# `just pre-commit-local` passes, if it has one (local-recipe.sh).
+set -euo pipefail
+scripts="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../git-user.sh
+source "$scripts/git-user.sh"
+git_shield
+"$scripts/check-private.sh" --staged
+"$scripts/local-recipe.sh" pre-commit pre-commit-local

@@ -1,0 +1,31 @@
+# rumdl settings for the prose width check of .moru/scripts/formats.sh
+# (.moru/rules/style.md#formats). formats.sh passes this file by path, so a
+# repository's own rumdl or markdownlint configuration does not apply.
+#
+# Tables, code (fenced or indented), front matter, HTML blocks, comments on
+# lines of their own and link reference definitions may be longer, and so
+# may a line that is only a link; outside a list item, whose marker counts,
+# so may a line that starts with a URL or has no space to break at. A
+# link's URL is not counted; other text on the line of a link, URL or
+# comment wraps, and a URL alone in a list item is written `<…>`.
+
+[global]
+# Only the line length: moru checks no other Markdown style.
+enable = ["MD013"]
+
+[MD013]
+line-length = 80
+# Code (fenced or indented) and tables may be longer; headings may not.
+code-blocks = false
+tables = false
+headings = true
+# strict would also count tables, HTML comments and the URLs of links, and
+# fail a line that is only a link, starts with a URL or has no space.
+strict = false
+# Without stern, a line passes when the part past the limit is one word,
+# so most prose lines a little too long would pass, as would text before
+# a URL and a URL alone in a list item; with it, those fail.
+stern = true
+# Characters, as the rule counts them; "visual" counts a Hangul character
+# as two.
+length-mode = "chars"

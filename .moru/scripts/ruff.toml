@@ -1,0 +1,16 @@
+# ruff settings for moru's shared Python scripts, here and in a member's
+# .moru/scripts/: ruff takes the nearest configuration, so a member's own
+# settings (its pyproject.toml's target version) do not apply to them.
+# Formatting takes none of these: formats.sh formats every Python file with
+# ruff's defaults (.moru/rules/python.md#toolchain).
+target-version = "py315"
+
+[lint]
+# Rule families that catch bugs or enforce .moru/rules/code.md (magic
+# values: PLR2004; booleans as switches: FBT; spelled-out signatures: ANN).
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "PL", "RUF", "C4", "PTH", "RET", "PIE", "PERF", "S", "N", "ANN", "FBT", "ERA"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # size limits: reviewed, not counted
+  "E501",  # length: ruff format wraps code; what it cannot wrap (a long message string, a URL, the uv shebang) stays
+  "S603", "S607",  # subprocess with a list, no shell: git and uv found on PATH by design
+]

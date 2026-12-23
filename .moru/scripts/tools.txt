@@ -1,0 +1,21 @@
+# Pinned developer tools for every moru repository. Installed by
+# `.moru/scripts/install-tools.sh` (`just setup`).
+#
+# bin lines: name version arch url sha256 provenance
+#   Official GitHub release assets only (never third-party builds). The
+#   sha256 is pinned; provenance records how the pin was checked:
+#     published-sums  matches the checksum file the maintainers publish
+#     attested        GitHub artifact attestation exists for this digest
+#     pinned          no published sums or attestation; trust on first use
+# src lines: name version src - - -
+#   No official binary for the supported targets; built with `cargo install --locked`
+#   only when `--source` is given (disk-guarded, see the script).
+#
+# To upgrade a tool (in moru): change its version, URL and sha256 together
+# and re-check provenance; members get it with the next moru release.
+cargo-deny 0.22.2 aarch64 https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-aarch64-unknown-linux-musl.tar.gz e35a08517fd126a360361b316af76fbbbb55e608ce765010a9b5a537851b80fd published-sums
+cargo-deny 0.22.2 x86_64 https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-unknown-linux-musl.tar.gz 9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf published-sums
+cargo-semver-checks 0.51.0 aarch64 https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.51.0/cargo-semver-checks-aarch64-unknown-linux-musl.tar.gz a7355f6d36edab9f76ea3fe565b9f5727394ca64f6ad751b8be24ac65a902136 pinned
+cargo-semver-checks 0.51.0 x86_64 https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.51.0/cargo-semver-checks-x86_64-unknown-linux-musl.tar.gz 396c8508d973c83de52660943a057e971b586f7511c3ba695762373452b43d5b pinned
+cargo-fuzz 0.13.2 src - - -
+cargo-mutants 27.1.0 src - - -

@@ -1,0 +1,67 @@
+# >>> moru:gitignore — generated from the moru repository; do not edit here (lines after the region are this repository's own).
+# From the general to the specific: the machine, then each language; a
+# repository's own lines follow the region. Output only a tool writes is
+# anchored to the root (/target), so a source file of the same name deeper
+# down (src/dist/) is never ignored.
+
+# OS
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editors and Claude Code (worktrees of parallel sessions: versioning.md#branches)
+.idea
+.vscode
+/.claude/worktrees
+
+# Temp & backup files
+*.bak
+*.orig
+*.swo
+*.swp
+*.tmp
+*~
+/tmp
+
+# Local / per-machine (never committed; a negation stays after its pattern)
+*.local.json
+*.local.md
+.env*
+!.env.example
+/.local
+
+# Python: byte-compiled / C extensions
+*.py[cod]
+*.so
+__pycache__
+
+# Python: distribution / packaging
+*.egg-info
+/build
+/dist
+
+# Python: testing & linting caches
+/.benchmarks
+/.coverage
+/.coverage.*
+.pytest_cache
+.ruff_cache
+/coverage.xml
+/htmlcov
+
+# Python: environments
+/.venv
+
+# Rust (/.cargo/config.toml: a `just dev-link` override)
+/.cargo/config.toml
+/mutants.out*
+/target
+
+# Rust: cargo-fuzz output in its fuzz/ workspace (`just fuzz`, `just lint`;
+# coverage/: `cargo fuzz coverage`); fuzz/Cargo.lock is committed
+/fuzz/artifacts
+/fuzz/corpus
+/fuzz/coverage
+/fuzz/target
+# <<< moru:gitignore

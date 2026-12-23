@@ -1,0 +1,61 @@
+# cargo-mutants configuration. Every exclusion is an equivalent mutant, one
+# no input can tell apart from the original (.moru/rules/rust.md#testing).
+# Each pattern without a line and column matches every such operator in
+# its function, at any line;
+# re-check its reason whenever the function gains another one.
+
+exclude_re = [
+    # cdf: at |x| = 40 both branches return 0 (exp(−800) underflows).
+    'normal\.rs:\d+:\d+: replace < with <= in cdf$',
+    # cdf: x = 0 returns from the central branch before the sign test.
+    'normal\.rs:\d+:\d+: replace > with >= in cdf$',
+    # horner: acc·t − c yields exactly −P(t); every use is a ratio of two
+    # polynomials, so the sign cancels.
+    'normal\.rs:\d+:\d+: replace \+ with - in horner$',
+    # next_u64: the high word shifted left by 32 and the low word share no
+    # set bit, so | and ^ agree.
+    'random\.rs:\d+:\d+: replace \| with \^ in Philox::next_u64$',
+    # equal_risk_contribution: the residual is a fold of absolute values
+    # from +0, so `d == worst` keeps a value with the same bits either way.
+    'weights\.rs:\d+:\d+: replace > with >= in equal_risk_contribution$',
+    # count_in_parallel: one worker on the scoped path counts the same range
+    # as the direct call, and several ranges counted in one call give their
+    # sum (each counting function adds over its range) and the first error
+    # in range order, as the per-range parts summed in order do.
+    'parallel\.rs:\d+:\d+: replace == with != in count_in_parallel$',
+    # MAX_HALF_BLOCKS: the one array it sizes is sliced to `[..half]`
+    # before any use, so a larger array changes nothing. cargo-mutants
+    # names a constant's mutant with no `in <function>`.
+    'cscv\.rs:\d+:\d+: replace / with \*$',
+    # quantile: q = 0 returns from the central branch, so the tail's sign
+    # tests never see it; a NaN q fails both < and <=.
+    'normal\.rs:\d+:\d+: replace < with <= in quantile$',
+    # from_table: the mantissa bits and ONE_EXPONENT share no set bit.
+    'ln\.rs:\d+:\d+: replace \| with \^ in from_table$',
+    # scale, `m > MAX_SCALE` at m = 1023: y·2¹⁰²²·2 and y·2¹⁰²³ are both
+    # exact (or both overflow); `m < MIN_SCALE` at m = −1022: y·2⁻⁹⁵⁸ is
+    # exact, so y·2⁻⁹⁵⁸·2⁻⁶⁴ rounds once, as y·2⁻¹⁰²² does.
+    'exp\.rs:\d+:\d+: replace [<>] with [<>]= in scale$',
+    # ln, `x < 0.0` → `<=`: ±0 has returned −∞ before it.
+    'ln\.rs:80:10: replace < with <= in ln$',
+    # The patterns below name a line and column: each is a branch threshold
+    # at which both branches return the same bits, the correctly rounded
+    # value that tests/elementary.rs pins bit for bit at the threshold (its
+    # rows after `# correctly rounded:`); the same operator elsewhere in the
+    # function is tested.
+    #
+    # exp_m1 at x = 40 (exp(x) or the table) and |x| = 1/4 (series or
+    # table).
+    'exp\.rs:124:10: replace > with >= in exp_m1$',
+    'exp\.rs:134:13: replace < with <= in exp_m1$',
+    # exp_m1 at |x| = 2⁻⁵⁴: the series adds x²/2 = 2⁻¹⁰⁹, below half the
+    # spacing of floats at x on either side, so it returns x too.
+    'exp\.rs:131:13: replace < with <= in exp_m1$',
+    # ln at |x − 1| = 1/16 and ln_1p at |x| = 1/16 (series or table).
+    'ln\.rs:87:16: replace < with <= in ln$',
+    'ln\.rs:126:13: replace < with <= in ln_1p$',
+    # ln_1p, `size < LN_1P_TINY` → `<=` or `==`: near_one(x) returns x for
+    # every |x| ≤ 2⁻⁵⁴, ±0 and subnormals included: s·(x − R) is below
+    # half an ulp of x, or zero, keeping the sign of x.
+    'ln\.rs:123:13: replace < with (==|<=) in ln_1p$',
+]

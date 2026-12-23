@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# moru pre-push hook (enabled by `git config core.hooksPath`, see `just setup`;
+# the path is relative, so the hook that runs is the checked-out tree's, and a
+# push test in a clone checked out at an older commit runs that commit's hook):
+#  1. only `main`, `develop` and annotated `v<x.y.z>` tags on a commit may be
+#     pushed; a remote ref is deleted only when MORU_PUSH_DELETE names it,
+#     and rewritten (a force push, a moved tag) only when MORU_PUSH_FORCE
+#     does (a deletion is the maintainer's own, never a session's; a rewrite
+#     is one the maintainer requested: .moru/rules/versioning.md);
+#     and, unless MORU_PUSH_SECRETS=yes is set on the push command, for a push
+#     the maintainer requested (.moru/rules/security.md), nothing is pushed
+#     whose moru.conf, or that of any commit it sends, says `skip = private` (a
+#     store of secrets), nor, in any repository, a commit whose moru.conf cannot
+#     be read by today's moru_conf.py (an older one it no longer accepts is
+#     squashed away first);
+#     and a release tag names the version its commit's CHANGELOG.md does,
+#     and `main` moves only to a commit a release tag, pushed with it or
+#     already there, points at, and `develop`, when its commit follows moru
+#     (a moru.conf, or moru's own `.moru/`) and has a CHANGELOG.md, only to
+#     one check-version.py --commit
+#     accepts: its version above the latest release, unless it is that release
+#     (.moru/rules/versioning.md#branches; none when that commit's moru.conf
+#     says `skip = version`);
+#  2. every commit being pushed passes check-private.sh, and so does the
+#     message and tagger of every annotated tag and of any tag it points at;
+#  3. every commit and annotated tag being pushed has a message
+#     check-commit-msg.sh accepts;
+#  4. in Rust, Cargo.lock resolves no crate from a local path outside the
+#     repository (check-lock.py --push: no `just dev-link` override and
+#     no local moru checkout), and no manifest of what each pushed branch
+#     or tag points at names one (check-paths.py);
+#  5. the repository's own `just pre-push-local` passes, if it has one
+#     (local-recipe.sh).
+# Listing the remote's refs opens a second connection, which can ask for an
+# ssh passphrase twice; its bounds are git-net.sh's. A remote object this
+# repository lacks is named in one message for every kind of ref.
+set -euo pipefail
+# The checks must read the objects the push sends, not a refs/replace/
+# substitute.
+export GIT_NO_REPLACE_OBJECTS=1
+scripts="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../git-user.sh
+source "$scripts/git-user.sh"
+git_shield
+# What the push target holds, asked from it: tracking refs describe the
+# fetch URL at the last fetch, which can differ from where this push goes
+# (a changed URL, a pushurl), so commits behind them could go unscanned.
+# git's own error is not shown: it prints the URL, which can hold a
+# credential (`https://<token>@host/…`).
+# A push to a URL, not a named remote, passes a URL as $1 too (the typed
+# one, which url.<base>.pushInsteadOf may have rewritten into $2), so $1 is
+# named only when it is a configured remote. Over HTTPS, TLS and the stall
+# bound are git-net.sh's git_net_bounds; over ssh the bound is ssh's
+# own (ConnectTimeout, ServerAliveInterval in the user's ssh config), as for
+# the push itself. Not git-net.sh's git_net: that one also refuses plain
+# http and git://, and the listing must reach whatever the push reaches.
+# shellcheck source=../git-net.sh
+source "$scripts/git-net.sh"
+# shellcheck source=../moru-conf.sh
+source "$scripts/moru-conf.sh"
+if ! target_refs="$(git_user git "${git_net_bounds[@]}" ls-remote -- "$2" 2>/dev/null)"; then
+  target="the push URL"
+  git remote get-url -- "$1" >/dev/null 2>&1 && target="the push URL of remote '$1' (git remote get-url --push '$1')"
+  echo "pre-push: cannot list the refs of $target, so the commits it lacks are unknown (or the listing stalled); run 'git ls-remote' on it to see why" >&2
+  exit 1
+fi
+known=()
+# A partial clone would fetch each commit it lacks to answer cat-file.
+export GIT_NO_LAZY_FETCH=1
+while read -r sha _; do
+  [[ -n "$sha" ]] && git cat-file -e "$sha^{commit}" 2>/dev/null && known+=("$sha")
+done <<<"$target_refs"
+# The all-zero object id (any hash length) marks a deletion or a new ref.
+zero='^0+$'
+release_tag="$("$scripts/moru_conf.py" release-tag)"
+top="$(git rev-parse --show-toplevel)"
+conf_file="$(mktemp)"
+trap 'rm -f "$conf_file"' EXIT
+status=0
+mapfile -t pushed
+# The commits release tags point at: those pushed now, and the target's
+# (`<sha> refs/tags/<tag>^{}`).
+released="$(grep -E "refs/tags/$release_tag\^\{\}\$" <<<"$target_refs" | cut -f1)" || true
+for line in "${pushed[@]}"; do
+  read -r _ local_sha remote_ref _ <<<"$line"
+  [[ "$remote_ref" =~ ^refs/tags/$release_tag$ ]] || continue
+  released+=$'\n'"$(git rev-parse -q --verify "$local_sha^{commit}" 2>/dev/null)" || true
+done
+# secret_store <commit>: prints the first commit the remote lacks, of those
+# <commit> reaches, whose moru.conf says skip = private, or nothing when none
+# does; a later commit that drops the line does not let out the earlier ones,
+# whose files no check scans. Every failure exits non-zero, explicitly (the
+# caller's `if` turns errexit off), so a push is refused rather than let out on
+# an error. Each moru.conf is read once.
+secret_store() {
+  local commits info oid kind rc i
+  local -a listed found
+  declare -A seen=()
+  commits="$(git rev-list "$1" --not "${known[@]}")" || exit 2
+  [[ -n "$commits" ]] || return 0
+  mapfile -t listed <<<"$commits"
+  info="$(printf '%s:moru.conf\n' "${listed[@]}" | git cat-file --batch-check)" || exit 2
+  mapfile -t found <<<"$info"
+  ((${#found[@]} == ${#listed[@]})) || exit 2
+  for i in "${!listed[@]}"; do
+    read -r oid kind _ <<<"${found[$i]}" || exit 2
+    case "$kind" in
+      missing | tree) continue ;;
+      blob) ;;
+      *) exit 2 ;;
+    esac
+    [[ -z "${seen[$oid]:-}" ]] || continue
+    seen[$oid]=1
+    git cat-file blob "$oid" >"$conf_file" || exit 2
+    rc=0
+    (
+      moru_conf "$top" "$conf_file"
+      [[ -z "${conf_skip[private]:-}" ]] || exit 3
+    ) || rc=$?
+    ((rc != 3)) || {
+      echo "${listed[$i]}"
+      return 0
+    }
+    ((rc == 0)) || {
+      echo "pre-push: the moru.conf of commit ${listed[$i]:0:12} cannot be read (above)" >&2
+      exit 2
+    }
+  done
+}
+# released_version <ref> <commit>: a release tag, `main` and `develop` are
+# what they say (the header); a pushed ref cannot be taken back.
+released_version() {
+  local commit version
+  commit="$(git rev-parse "$2^{commit}")"
+  if [[ "$1" == refs/heads/develop ]]; then
+    # As for a tag, a commit with no CHANGELOG.md names no version to check;
+    # moru itself has no moru.conf, only its `.moru/`.
+    { ((has_conf)) || git cat-file -e "$commit:.moru" 2>/dev/null; } \
+      && git cat-file -e "$commit:CHANGELOG.md" 2>/dev/null || return 0
+    "$scripts/check-version.py" --commit "$commit" >/dev/null && return
+    echo "pre-push: refusing to push 'refs/heads/develop' at ${commit:0:12}: check-version.py refuses it (above, with what to do; a version not raised is raised as .moru/rules/versioning.md#branches prescribes)" >&2
+    return 1
+  fi
+  if [[ "$1" == refs/heads/main ]]; then
+    grep -qxF -- "$commit" <<<"$released" && return
+    echo "pre-push: refusing to push 'refs/heads/main': no release tag, in this push or on the remote, points at ${commit:0:12}; push the release whole (.moru/rules/releasing.md#release-procedure)" >&2
+    return 1
+  fi
+  [[ "$1" == refs/tags/* ]] || return 0
+  # Read as check-version.py reads it; a commit with no CHANGELOG.md names no
+  # version to compare.
+  git cat-file -e "$commit:CHANGELOG.md" 2>/dev/null || return 0
+  version="$("$scripts/check-version.py" --version --commit "$commit")" || {
+    echo "pre-push: refusing to push '$1': the version of its commit ${commit:0:12} cannot be read (above)" >&2
+    return 1
+  }
+  [[ "$1" == "refs/tags/v$version" ]] && return
+  echo "pre-push: refusing to push '$1': its commit ${commit:0:12} is version $version (CHANGELOG.md)" >&2
+  return 1
+}
+for line in "${pushed[@]}"; do
+  read -r _ local_sha remote_ref remote_sha <<<"$line"
+  if [[ "$local_sha" =~ $zero ]]; then
+    [[ "${MORU_PUSH_DELETE:-}" == "$remote_ref" ]] && continue
+    echo "pre-push: refusing to delete '$remote_ref' (set MORU_PUSH_DELETE=$remote_ref on the push command; only the maintainer deletes a remote ref, never a Claude Code session)" >&2
+    status=1
+    continue
+  fi
+  if [[ ! "$remote_ref" =~ ^refs/(heads/(main|develop)|tags/$release_tag)$ ]]; then
+    echo "pre-push: refusing to push '$remote_ref' (only main, develop and v<x.y.z> tags are pushed)" >&2
+    status=1
+    continue
+  fi
+  # Only commits are scanned: a ref to a tree or blob would pass unread.
+  if ! git rev-parse -q --verify "$local_sha^{commit}" >/dev/null 2>&1; then
+    echo "pre-push: refusing to push '$remote_ref': it does not point at a commit" >&2
+    status=1
+    continue
+  fi
+  if [[ "$remote_ref" == refs/tags/* && "$(git cat-file -t "$local_sha")" != tag ]]; then
+    echo "pre-push: refusing to push '$remote_ref': release tags are annotated (git tag -a)" >&2
+    status=1
+    continue
+  fi
+  versioned=1 has_conf=0
+  # The moru.conf of what is pushed, not the working tree's. Its contents
+  # are not scanned, so the push itself is what is refused.
+  kind="$(git cat-file -t "$local_sha^{commit}:moru.conf" 2>/dev/null)" || kind=""
+  if [[ -n "$kind" && "$kind" != blob ]]; then
+    echo "pre-push: refusing to push '$remote_ref': the moru.conf of its commit ${local_sha:0:12} is a $kind, not a file" >&2
+    status=1
+    continue
+  fi
+  if [[ "$kind" == blob ]] && git show "$local_sha^{commit}:moru.conf" >"$conf_file" 2>/dev/null; then
+    has_conf=1
+    moru_conf "$top" "$conf_file"
+    if [[ -n "${conf_skip[private]:-}" && "${MORU_PUSH_SECRETS:-}" != yes ]]; then
+      echo "pre-push: refusing to push '$remote_ref': its moru.conf says skip = private, so it may hold secrets no check looks for (set MORU_PUSH_SECRETS=yes on the push command, only for a push the maintainer requested)" >&2
+      status=1
+      continue
+    fi
+    [[ -z "${conf_skip[version]:-}" ]] || versioned=0
+  fi
+  held=""
+  if [[ "${MORU_PUSH_SECRETS:-}" != yes ]] && ! held="$(secret_store "$local_sha")"; then
+    echo "pre-push: refusing to push '$remote_ref': it cannot tell whether a commit it sends, which the remote lacks, says skip = private: a moru.conf named above cannot be read (fix it, or squash away the commit that holds it), or a git command failed" >&2
+    status=1
+    continue
+  fi
+  if [[ -n "$held" ]]; then
+    echo "pre-push: refusing to push '$remote_ref': the moru.conf of its commit ${held:0:12}, which the remote lacks, says skip = private, so it may hold secrets no check looks for (set MORU_PUSH_SECRETS=yes on the push command, only for a push the maintainer requested)" >&2
+    status=1
+    continue
+  fi
+  ((versioned == 0)) || released_version "$remote_ref" "$local_sha" || status=1
+  # Commits the target does not have yet.
+  "$scripts/check-private.sh" --commits "$local_sha" --not "${known[@]}" || status=1
+  "$scripts/check-commit-msg.sh" --commits "$local_sha" --not "${known[@]}" || status=1
+  # Rewriting what the remote has: a tag it already holds, or a branch tip
+  # that is not an ancestor of the new one (or is unknown here, which a
+  # fast-forward cannot be).
+  if [[ ! "$remote_sha" =~ $zero ]] && { [[ "$remote_ref" == refs/tags/* ]] \
+    || ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; }; then
+    if [[ "${MORU_PUSH_FORCE:-}" != "$remote_ref" ]]; then
+      if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        echo "pre-push: the remote's '$remote_ref' points at an object this repository lacks; fetch it first" >&2
+      else
+        echo "pre-push: refusing to rewrite '$remote_ref' (set MORU_PUSH_FORCE=$remote_ref on the push command, only for a force push the maintainer requested)" >&2
+      fi
+      status=1
+      continue
+    fi
+  fi
+  if [[ "$(git cat-file -t "$local_sha")" == tag ]]; then
+    "$scripts/check-private.sh" --tag "$local_sha" || status=1
+    "$scripts/check-commit-msg.sh" --tag "$local_sha" || status=1
+  fi
+  # In Rust, what the ref points at builds against no local path outside
+  # the repository, whatever the working tree holds (a release deployed
+  # against local checkouts, pushed later with a newer one).
+  if [[ -f "$scripts/check-paths.py" ]]; then
+    "$scripts/check-paths.py" "$remote_ref" "$local_sha^{commit}" || status=1
+  fi
+done
+if [[ -f "$top/Cargo.toml" && -f "$scripts/check-lock.py" ]]; then
+  "$scripts/check-lock.py" --push >/dev/null || status=1
+fi
+# The repository's own checks, of the working tree.
+"$scripts/local-recipe.sh" pre-push pre-push-local || status=1
+exit "$status"

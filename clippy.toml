@@ -1,0 +1,36 @@
+# Repository-specific clippy configuration; it only tightens lints
+# (.moru/rules/rust.md#code).
+#
+# std's transcendental functions may give different bits on different
+# targets and Rust versions, so library code uses math::elementary instead
+# (docs/design/architecture.md#determinism). Tests that use std as an
+# independent check say so with #[expect(clippy::disallowed_methods)].
+disallowed-methods = [
+    { path = "f64::exp", reason = "not bit-identical across targets; use math::elementary::exp (docs/design/architecture.md#determinism)" },
+    { path = "f64::exp_m1", reason = "not bit-identical across targets; use math::elementary::exp_m1 (docs/design/architecture.md#determinism)" },
+    { path = "f64::exp2", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::ln", reason = "not bit-identical across targets; use math::elementary::ln (docs/design/architecture.md#determinism)" },
+    { path = "f64::ln_1p", reason = "not bit-identical across targets; use math::elementary::ln_1p (docs/design/architecture.md#determinism)" },
+    { path = "f64::log", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::log2", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::log10", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::powf", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::powi", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::mul_add", reason = "fused on some targets, emulated on others; keep to IEEE basic operations (docs/design/architecture.md#determinism)" },
+    { path = "f64::cbrt", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::hypot", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::sin", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::cos", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::tan", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::sin_cos", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::asin", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::acos", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::atan", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::atan2", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::sinh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::cosh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::tanh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::asinh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::acosh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+    { path = "f64::atanh", reason = "not bit-identical across targets (docs/design/architecture.md#determinism)" },
+]

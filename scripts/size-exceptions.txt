@@ -1,0 +1,3 @@
+# Files allowed above the size limit (which may be: .moru/rules/code.md), read by
+# .moru/scripts/check-size.py; the form: .moru/scripts/moru_exceptions.py.
+# Additions need review.

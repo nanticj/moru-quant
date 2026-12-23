@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+# One line per crate; no globs, so a stray directory cannot join.
+members = [
+    "crates/moru-quant",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The newest stable Rust when last set; raised only as in
+# .moru/rules/versioning.md#msrv.
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nanticj/moru-quant"
+homepage = "https://github.com/nanticj/moru"
+
+# >>> moru:lints — generated from the moru repository; do not edit here.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+cast_precision_loss = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+undocumented_unsafe_blocks = "deny"
+allow_attributes_without_reason = "deny"
+# <<< moru:lints
+# Repository-specific additions to [workspace.lints.clippy] (the last table
+# in the moru:lints region).
+# Exact float equality is almost always a bug in numerical code; compare
+# against a documented tolerance instead.
+float_cmp = "deny"
+float_cmp_const = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+# A missed overflow in our own release builds stops the program
+# (.moru/rules/rust.md#code).
+overflow-checks = true

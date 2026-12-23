@@ -1,0 +1,8 @@
+# >>> moru:gitattributes — generated from the moru repository; do not edit here (lines after the region are this repository's own).
+# Text files are checked out with LF whatever core.autocrlf says: a script
+# with a CR in its first line does not run, and the copies members receive
+# are compared byte for byte with moru's. Files that must keep their exact
+# bytes (reference vectors with CRLF) go in a directory whose own
+# .gitattributes says `* -text`.
+* text=auto eol=lf
+# <<< moru:gitattributes
